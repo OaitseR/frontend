@@ -8,24 +8,41 @@ function ChatBot() {
   const [input, setInput] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const chatEndRef = useRef(null);
 
-  
+  const chatEndRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  // 🎤 Speech Recognition
+  const recognitionRef = useRef(null);
+
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+
+    // Setup speech recognition
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (SpeechRecognition) {
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.lang = "en-US";
+
+      recognitionRef.current.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        setInput(transcript);
+      };
+    }
   }, [messages]);
 
- 
+  // 📤 Send Message
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
 
     const userInput = input;
     setInput("");
 
-    
     setMessages(prev => [...prev, { sender: "user", text: userInput }]);
 
-    
     setIsLoading(true);
     setMessages(prev => [...prev, { sender: "bot", text: "Typing..." }]);
 
@@ -40,17 +57,16 @@ function ChatBot() {
 
       const data = await response.json();
 
-      
       setMessages(prev => {
         const updated = [...prev];
-        updated.pop(); 
+        updated.pop();
         return [...updated, { sender: "bot", text: data.reply }];
       });
 
     } catch (error) {
       setMessages(prev => {
         const updated = [...prev];
-        updated.pop(); 
+        updated.pop();
         return [...updated, { sender: "bot", text: "Sorry, something went wrong." }];
       });
     }
@@ -58,9 +74,31 @@ function ChatBot() {
     setIsLoading(false);
   };
 
+  // 📎 File Upload
+  const handleFileUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setMessages(prev => [
+      ...prev,
+      { sender: "user", text: `📎 Uploaded: ${file.name}` }
+    ]);
+
+    // (Later: send file to backend for processing)
+  };
+
+  // 🎤 Start Voice Input
+  const startListening = () => {
+    if (recognitionRef.current) {
+      recognitionRef.current.start();
+    } else {
+      alert("Speech recognition not supported in this browser.");
+    }
+  };
+
   return (
     <div>
-      
+      {/* 💬 Floating Button */}
       <div
         onClick={() => setIsOpen(!isOpen)}
         style={{
@@ -77,14 +115,13 @@ function ChatBot() {
           color: "white",
           cursor: "pointer",
           boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
-          zIndex: 1000,
           fontSize: "24px"
         }}
       >
         💬
       </div>
 
-      
+      {/* 💬 Chat Window */}
       {isOpen && (
         <div
           style={{
@@ -92,24 +129,22 @@ function ChatBot() {
             bottom: "90px",
             right: "20px",
             width: "350px",
-            height: "450px",
+            height: "500px",
             borderRadius: "20px",
             boxShadow: "0 6px 20px rgba(0,0,0,0.3)",
-            backgroundColor: "#fefefe",
+            backgroundColor: "#002366", // 🔵 MATCH HOME PAGE
             display: "flex",
             flexDirection: "column",
             overflow: "hidden",
-            fontFamily: "Arial, sans-serif",
-            zIndex: 1000
+            color: "white"
           }}
         >
-          
+          {/* 🔶 Header */}
           <div
             style={{
               display: "flex",
               alignItems: "center",
               backgroundColor: "#f97316",
-              color: "#fff",
               padding: "10px",
               fontWeight: "bold"
             }}
@@ -117,79 +152,108 @@ function ChatBot() {
             <img
               src={bocraLogo}
               alt="BOCRA Logo"
-              style={{ width: "30px", height: "30px", marginRight: "10px" }}
+              style={{ width: "30px", marginRight: "10px" }}
             />
             BOCRA Assistant
           </div>
 
-          
-          <div
-            style={{
-              flex: 1,
-              padding: "10px",
-              overflowY: "auto",
-              display: "flex",
-              flexDirection: "column"
-            }}
-          >
-            {messages.map((msg, index) => (
+          {/* 💬 Messages */}
+          <div style={{ flex: 1, padding: "10px", overflowY: "auto" }}>
+            {messages.map((msg, i) => (
               <div
-                key={index}
+                key={i}
                 style={{
-                  display: "flex",
-                  justifyContent: msg.sender === "bot" ? "flex-start" : "flex-end",
+                  textAlign: msg.sender === "user" ? "right" : "left",
                   marginBottom: "10px"
                 }}
               >
-                <div
+                <span
                   style={{
-                    backgroundColor: msg.sender === "bot" ? "#e6f0fa" : "#dcf8c6",
+                    background: msg.sender === "user" ? "#00bfff" : "#ffffff",
+                    color: msg.sender === "user" ? "white" : "#002366",
                     padding: "10px 15px",
                     borderRadius: "20px",
-                    maxWidth: "75%",
-                    wordBreak: "break-word"
+                    display: "inline-block",
+                    maxWidth: "75%"
                   }}
                 >
                   {msg.text}
-                </div>
+                </span>
               </div>
             ))}
             <div ref={chatEndRef}></div>
           </div>
 
-          
+          {/* ✉️ Input Area */}
           <div
             style={{
               display: "flex",
+              alignItems: "center",
               padding: "10px",
-              borderTop: "1px solid #ddd"
+              backgroundColor: "#001a4d"
             }}
           >
+            {/* ➕ Upload Button */}
+            <button
+              onClick={() => fileInputRef.current.click()}
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "white",
+                fontSize: "20px",
+                cursor: "pointer",
+                marginRight: "5px"
+              }}
+            >
+              ➕
+            </button>
+
             <input
-              type="text"
-              placeholder="Type a message..."
+              type="file"
+              ref={fileInputRef}
+              style={{ display: "none" }}
+              onChange={handleFileUpload}
+            />
+
+            {/* Input */}
+            <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSend()}
-              disabled={isLoading}
+              placeholder="Type a message..."
               style={{
                 flex: 1,
-                padding: "10px 15px",
+                padding: "10px",
                 borderRadius: "20px",
-                border: "1px solid #ccc",
+                border: "none",
                 outline: "none",
-                marginRight: "10px"
+                margin: "0 5px"
               }}
             />
+
+            {/* 🎤 Mic */}
+            <button
+              onClick={startListening}
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "white",
+                fontSize: "18px",
+                cursor: "pointer"
+              }}
+            >
+              🎤
+            </button>
+
+            {/* Send */}
             <button
               onClick={handleSend}
-              disabled={isLoading}
               style={{
-                padding: "10px 15px",
-                borderRadius: "50%",
+                backgroundColor: "#00bfff",
                 border: "none",
-                backgroundColor: "#0072CE",
-                color: "#fff",
+                borderRadius: "50%",
+                padding: "8px",
+                marginLeft: "5px",
                 cursor: "pointer"
               }}
             >
